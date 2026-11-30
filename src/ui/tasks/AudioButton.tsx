@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { play } from '../../media/audio';
 import { isTyping, useKey } from './keys';
 
@@ -15,7 +15,13 @@ type Props = {
 
 /** Spielt einen Ton. Mit spaceKey reagiert auch die Leertaste (nicht im Textfeld). Ohne url wird nichts gezeigt. */
 export function AudioButton({ url, label = 'Anhören', spaceKey = false, autoplay = false, autoplayDelayMs = 0, onFailed }: Props) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const go = async (u: string) => {
+    // Manuelles Abspielen während der Verzögerung ersetzt das automatische.
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
     if ((await play(u)) === 'failed') onFailed?.();
   };
   useEffect(() => {
@@ -24,8 +30,11 @@ export function AudioButton({ url, label = 'Anhören', spaceKey = false, autopla
       void go(url);
       return;
     }
-    const timer = setTimeout(() => void go(url), autoplayDelayMs);
-    return () => clearTimeout(timer);
+    timer.current = setTimeout(() => void go(url), autoplayDelayMs);
+    return () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+    };
   }, [url, autoplay, autoplayDelayMs]);
   useKey((e) => {
     if (!spaceKey || !url || e.key !== ' ' || isTyping(e) || (e.target as HTMLElement).tagName === 'BUTTON') return;

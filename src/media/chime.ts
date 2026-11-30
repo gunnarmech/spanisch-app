@@ -20,13 +20,25 @@ function context(): Ctx | null {
   const Ctor = g.AudioContext ?? g.webkitAudioContext;
   if (!Ctor) return null;
   ctx = new Ctor();
+  // iPhone: Web Audio folgt sonst dem Stummschalter, die Ansagen (Audio-Element) nicht.
+  try {
+    const session = (globalThis.navigator as { audioSession?: { type: string } } | undefined)?.audioSession;
+    if (session) session.type = 'playback';
+  } catch {
+    // Nur eine Zugabe.
+  }
   return ctx;
+}
+
+/** WebKit meldet nach App-Wechsel oder Anruf 'interrupted', nicht nur 'suspended'. */
+function wake(c: Ctx): void {
+  if (c.state !== 'running') void Promise.resolve(c.resume()).catch(() => {});
 }
 
 function synth(): void {
   const c = context();
   if (!c) return;
-  if (c.state === 'suspended') void c.resume().catch(() => {});
+  wake(c);
   const t0 = c.currentTime;
   for (const n of NOTES) {
     const osc = c.createOscillator();
@@ -49,6 +61,21 @@ function synth(): void {
 export function playChime(): void {
   try {
     (player ?? synth)();
+  } catch {
+    // Der Ton ist nur eine Zugabe.
+  }
+}
+
+/**
+ * Legt den Kontext an und setzt ihn fort, ohne Ton. Aus einer Nutzergeste heraus aufrufen, wenn der Ton
+ * erst später (nach einem await) kommt: iOS startet einen außerhalb der Geste angelegten Kontext gesperrt.
+ * Wirft nie; mit Ersatz-Player (Tests) untätig.
+ */
+export function primeChime(): void {
+  if (player) return;
+  try {
+    const c = context();
+    if (c) wake(c);
   } catch {
     // Der Ton ist nur eine Zugabe.
   }

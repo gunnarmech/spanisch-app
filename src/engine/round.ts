@@ -132,7 +132,6 @@ export function buildRound(opts: {
   }
 
   const finished = due.length === 0 && groups.length === 0 && newLeft === 0;
-  // Die ersten Abrufe stehen als Block am Rundenende, hinter Wiederholungen und Höraufgabe, in Einführungsreihenfolge.
   const tasks = interleave(reviews, groups);
 
   let fallback: Task | undefined;
@@ -172,6 +171,7 @@ export function buildRound(opts: {
     }
   }
 
+  // Die ersten Abrufe stehen als Block am Rundenende, hinter Wiederholungen und Höraufgabe, in Einführungsreihenfolge.
   for (const group of groups) {
     const check = checks.get(group[0]);
     if (check) tasks.push(check);

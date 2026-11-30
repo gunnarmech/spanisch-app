@@ -75,17 +75,28 @@ describe('Intro als Ratefrage', () => {
     expect(onDone).toHaveBeenCalledWith({ verdict: 'correct', ms: 0, usedHint: false });
   });
 
-  it('Doppelwahl zählt einmal', () => {
+  it('Doppelwahl zählt einmal: die zuerst gewählte falsche Option bleibt markiert', () => {
     setup();
-    const [a, b] = optionButtons();
-    const first = a.textContent;
-    fireEvent.click(a);
+    const first = wrongOption();
+    const label = first.textContent;
+    const other = optionButtons().find((b) => b !== first && !b.textContent?.includes('hallo'))!;
+    fireEvent.click(first);
     const state = optionButtons().map((o) => o.className);
-    fireEvent.click(b);
+    fireEvent.click(other);
     fireEvent.keyDown(window, { key: '3' });
     expect(optionButtons().map((o) => o.className)).toEqual(state);
-    expect(first).toBeTruthy();
+    const marked = optionButtons().filter((o) => o.classList.contains('picked'));
+    expect(marked).toHaveLength(1);
+    expect(marked[0].textContent).toBe(label);
+    expect(optionButtons().filter((o) => o.classList.contains('rest')).length).toBe(2);
     expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('richtige Wahl bekommt right, keine picked-Markierung', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: /hallo/ }));
+    expect(document.querySelector('.option.right')).toBeTruthy();
+    expect(document.querySelector('.option.picked')).toBeNull();
   });
 
   it('Ziffertaste wählt', () => {

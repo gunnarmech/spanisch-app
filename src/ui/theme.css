@@ -463,8 +463,13 @@ a {
   color: var(--muted);
 }
 
+/* Die eigene, falsche Wahl beim Raten: gedämpft markiert, nicht rot. */
+.option.picked {
+  border-color: var(--muted);
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .option:hover:not(.right):not(.wrong):not(.rest) {
+  .option:hover:not(.right):not(.wrong):not(.rest):not(.picked) {
     border-color: var(--line-strong);
   }
 }

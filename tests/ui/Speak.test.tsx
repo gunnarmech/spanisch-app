@@ -178,4 +178,40 @@ describe('Speak', () => {
     fireEvent.click(next);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
+
+  // Der Kontext liegt als Singleton im Modul: erst der Fall ohne Ton, dann der mit Ton.
+  describe('Ton wird in der Geste vorbereitet', () => {
+    const ctor = vi.fn(function (this: Record<string, unknown>) {
+      this.state = 'running';
+      this.resume = async () => {};
+    });
+    beforeEach(() => {
+      (globalThis as { AudioContext?: unknown }).AudioContext = ctor;
+      speech.speechSupported.mockReturnValue(true);
+    });
+    afterEach(() => {
+      delete (globalThis as { AudioContext?: unknown }).AudioContext;
+    });
+    const show = (chimeOn: boolean) =>
+      render(
+        <RoundEnvContext.Provider value={{ situations: [], urlFor: () => null, chimeOn }}>
+          <Speak task={task} item={item} onAnswered={vi.fn()} onDone={vi.fn()} />
+        </RoundEnvContext.Provider>,
+      );
+
+    it('ohne Ton: kein Kontext', () => {
+      speech.recognize.mockReturnValue(new Promise(() => {}));
+      show(false);
+      fireEvent.click(speakButton());
+      expect(ctor).not.toHaveBeenCalled();
+    });
+
+    it('mit Ton: der Kontext entsteht beim Klick, während die Erkennung noch läuft', () => {
+      speech.recognize.mockReturnValue(new Promise(() => {}));
+      show(true);
+      fireEvent.click(speakButton());
+      expect(speech.recognize).toHaveBeenCalledTimes(1);
+      expect(ctor).toHaveBeenCalledTimes(1);
+    });
+  });
 });

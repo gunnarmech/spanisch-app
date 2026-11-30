@@ -5,7 +5,7 @@ import { situationCoverage } from '../engine/coverage';
 import { buildRound, type Task } from '../engine/round';
 import { ratingFor, type Stage } from '../engine/state';
 import { playChime } from '../media/chime';
-import { AUDIO_CACHE, audioUrl, loadManifest, prefetchSituations, prefetchTargets, type Manifest } from '../media/audio';
+import { AUDIO_CACHE, audioUrl, loadManifest, prefetchSituations, prefetchTargets, stopAudio, type Manifest } from '../media/audio';
 import { RoundEnd } from './RoundEnd';
 import { TaskTools } from './TaskTools';
 import { Choice } from './tasks/Choice';
@@ -141,12 +141,20 @@ export function Round({ app, focusSituationId, onExit, onAgain }: Props) {
   const answered = async (task: Task, result: Answer) => {
     if (task.form === 'intro') return;
     recorded.current = true;
-    if (task.form === 'dialog' || task.form === 'clip') {
+    if (task.form === 'dialog') {
       await app.record({ kind: 'heard', cardId: task.itemId });
       return;
     }
     // Der Ton hängt an der Antwort, nicht am Aufzeichnen; Selbstbewertung ("Klang gleich") bekommt keinen.
-    if (env.chimeOn && !result.selfRated && result.verdict !== 'wrong') playChime();
+    // Er gilt auch für die Chile-Aufnahme. Eine noch laufende Ansage wird davor angehalten, damit er sie nicht überlagert.
+    if (env.chimeOn && !result.selfRated && result.verdict !== 'wrong') {
+      stopAudio();
+      playChime();
+    }
+    if (task.form === 'clip') {
+      await app.record({ kind: 'heard', cardId: task.itemId });
+      return;
+    }
     const stage: Stage = app.states.get(task.cardId)?.stage ?? 0;
     await app.record({
       kind: 'review',

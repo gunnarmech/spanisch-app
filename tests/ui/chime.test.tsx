@@ -11,10 +11,18 @@ vi.mock('../../src/media/speech', () => speech);
 
 const audio = vi.hoisted(() => ({
   play: vi.fn(async () => {}),
+  stop: vi.fn(() => {}),
+  loadManifest: vi.fn(async (_id: string): Promise<import('../../src/media/audio').Manifest> => ({})),
 }));
-vi.mock('../../src/media/audio', async (orig) => ({ ...(await orig<typeof import('../../src/media/audio')>()), play: audio.play }));
+vi.mock('../../src/media/audio', async (orig) => ({
+  ...(await orig<typeof import('../../src/media/audio')>()),
+  play: audio.play,
+  stopAudio: audio.stop,
+  loadManifest: audio.loadManifest,
+}));
 
-import type { Situation } from '../../src/content/types';
+import type { Manifest } from '../../src/media/audio';
+import type { ChileClip, Situation } from '../../src/content/types';
 import type { Task } from '../../src/engine/round';
 import { replay, type Stage } from '../../src/engine/state';
 import { CHIME_MS, setChimePlayer } from '../../src/media/chime';
@@ -22,6 +30,7 @@ import { Placement } from '../../src/ui/Placement';
 import { Round } from '../../src/ui/Round';
 import { RoundEnvContext } from '../../src/ui/tasks/env';
 import { TypeBox } from '../../src/ui/tasks/TypeBox';
+import { validCardIds } from '../../src/ui/useAppState';
 import { fakeApp, situation } from './fixtures';
 
 const noop = () => {};
@@ -34,6 +43,7 @@ afterEach(() => {
   cleanup();
   setChimePlayer(null);
   vi.clearAllMocks();
+  audio.loadManifest.mockImplementation(async () => ({}));
   vi.useRealTimers();
 });
 
@@ -157,6 +167,86 @@ describe('Bestätigungston in der Runde', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sprechen' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Klang gleich' }));
     await waitFor(() => expect(app.record).toHaveBeenCalledTimes(1));
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('laufende Ansage beim richtigen Antworten', () => {
+  it('wird vor dem Ton angehalten', async () => {
+    render(<Round app={fakeApp()} onExit={noop} onAgain={noop} />);
+    await toFirstCheck();
+    audio.stop.mockClear();
+    typeAnswer('hola');
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect(audio.stop).toHaveBeenCalledTimes(1);
+    expect(audio.stop.mock.invocationCallOrder[0]).toBeLessThan(spy.mock.invocationCallOrder[0]);
+  });
+
+  it('läuft bei falscher Antwort weiter', async () => {
+    const app = fakeApp();
+    render(<Round app={app} onExit={noop} onAgain={noop} />);
+    await toFirstCheck();
+    audio.stop.mockClear();
+    typeAnswer('xyz');
+    await screen.findByText(/Hinweis/);
+    typeAnswer('xyz');
+    await screen.findByText('Nicht ganz. Richtig ist:');
+    await waitFor(() => expect(app.record).toHaveBeenCalled());
+    expect(audio.stop).not.toHaveBeenCalled();
+  });
+
+  it('läuft ohne Ton (abgeschaltet) weiter', async () => {
+    const app = fakeApp({ settings: { device: 'test', retention: 0.9, voiceSpeedNew: 'slow', successSound: false } });
+    render(<Round app={app} onExit={noop} onAgain={noop} />);
+    await toFirstCheck();
+    audio.stop.mockClear();
+    typeAnswer('hola');
+    await screen.findByText('Richtig.');
+    await waitFor(() => expect(app.record).toHaveBeenCalled());
+    expect(audio.stop).not.toHaveBeenCalled();
+  });
+});
+
+describe('Chile-Aufnahme', () => {
+  const chileSituation: Situation = {
+    id: '01-grundlagen',
+    order: 1,
+    title: 'Grundlagen',
+    items: [
+      { id: 'w-hola', kind: 'word', es: 'hola', de: 'hallo', forms: ['hola'], examples: [] },
+      { id: 'w-mesa', kind: 'word', es: 'mesa', de: 'Tisch', forms: ['mesa'], examples: [] },
+      { id: 'd-1', kind: 'dialog', title: 'Gruß', lines: [{ speaker: 'A', es: 'hola', de: 'Hallo' }] },
+    ],
+  };
+  const clips: ChileClip[] = [
+    { id: 'c-hola', es: 'hola', de: 'hallo da', gender: 'f', source: 's' },
+    { id: 'c-mesa', es: 'mesa', de: 'Tisch da', gender: 'f', source: 's' },
+  ];
+  const toClip = async () => {
+    audio.loadManifest.mockImplementation(async (id: string): Promise<Manifest> =>
+      id === 'chile-echt'
+        ? { 'c-hola': [{ voice: 'cl-f', speed: 'normal' }], 'c-mesa': [{ voice: 'cl-f', speed: 'normal' }] }
+        : {},
+    );
+    const states = replay([{ id: 'k1', cardId: 'w-hola', ts: Date.now(), device: 'd', kind: 'known' }], validCardIds([chileSituation]));
+    const app = fakeApp({ situations: [chileSituation], states, clips, heard: new Map([['d-1', 1]]) });
+    render(<Round app={app} onExit={noop} onAgain={noop} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Kann ich schon' }));
+    await screen.findByText('Chile hören');
+    return app;
+  };
+  // Nur "hola" ist bekannt, also wird c-hola gewählt; "Tisch da" ist der Ablenker.
+  it('richtig geraten: ein Ton, heard wird geschrieben', async () => {
+    const app = await toClip();
+    fireEvent.click(screen.getByRole('button', { name: /hallo da/ }));
+    await waitFor(() => expect(app.record).toHaveBeenCalledWith({ kind: 'heard', cardId: 'c-hola' }));
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('falsch geraten: kein Ton, heard wird trotzdem geschrieben', async () => {
+    const app = await toClip();
+    fireEvent.click(screen.getByRole('button', { name: /Tisch da/ }));
+    await waitFor(() => expect(app.record).toHaveBeenCalledWith({ kind: 'heard', cardId: 'c-hola' }));
     expect(spy).not.toHaveBeenCalled();
   });
 });

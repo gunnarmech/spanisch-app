@@ -65,7 +65,7 @@ export function Intro({ task, item, onDone }: TaskProps) {
       <AudioButton url={env.urlFor(task, item.id)} spaceKey autoplay />
       <ol class="options">
         {options.map((o, i) => {
-          const state = !resolved ? '' : o === item.de ? 'right' : 'rest';
+          const state = !resolved ? '' : o === item.de ? 'right' : o === picked ? 'picked' : 'rest';
           return (
             <li key={o}>
               <button type="button" class={`option surface ${state}`} aria-disabled={resolved} onClick={() => pick(o)}>

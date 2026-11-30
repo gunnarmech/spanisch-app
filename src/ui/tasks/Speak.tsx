@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { gradeSpoken, normalize } from '../../engine/grade';
 import { play, playSequence } from '../../media/audio';
 import { recognize, recordClip, recordingSupported, speechSupported } from '../../media/speech';
-import { CHIME_MS } from '../../media/chime';
+import { CHIME_MS, primeChime } from '../../media/chime';
 import { AudioButton } from './AudioButton';
 import { useRoundEnv } from './env';
 import { Type } from './Type';
@@ -103,6 +103,8 @@ export function Speak(props: TaskProps) {
       return;
     }
     setPhase({ name: 'busy' });
+    // Der Ton kommt erst nach der Erkennung, also außerhalb der Geste: den Audiokontext jetzt vorbereiten.
+    if (env.chimeOn) primeChime();
     const transcript = await recognize();
     if (transcript === null) {
       // Keine Fehlermeldung: stillschweigend weiter mit der Aufnahme
