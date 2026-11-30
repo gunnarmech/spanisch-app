@@ -62,6 +62,7 @@ describe('Intro als Ratefrage', () => {
     fireEvent.click(screen.getByRole('button', { name: /hallo/ }));
     expect(screen.getByText('Gut geraten.')).toBeTruthy();
     expect(screen.queryByText('Das heißt:')).toBeNull();
+    expect(document.querySelector('.german')?.textContent).toBe('hallo');
     expect(screen.getByText('Hola.')).toBeTruthy();
   });
 

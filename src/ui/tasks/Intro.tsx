@@ -79,7 +79,7 @@ export function Intro({ task, item, onDone }: TaskProps) {
       {resolved && (
         <div class="feedback" role="status">
           <p class="verdict">{picked === item.de ? 'Gut geraten.' : 'Das heißt:'}</p>
-          {picked !== item.de && <p class="german">{item.de}</p>}
+          <p class="german">{item.de}</p>
           {item.kind !== 'sentence' && item.note && <p class="note">{item.note}</p>}
           {item.kind !== 'sentence' && item.chile && <p class="note">In Chile: {item.chile.note}</p>}
           {examples.length > 0 && (
