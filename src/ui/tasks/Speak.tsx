@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { gradeSpoken, normalize } from '../../engine/grade';
 import { play, playSequence } from '../../media/audio';
 import { recognize, recordClip, recordingSupported, speechSupported } from '../../media/speech';
+import { CHIME_MS } from '../../media/chime';
 import { AudioButton } from './AudioButton';
 import { useRoundEnv } from './env';
 import { Type } from './Type';
@@ -129,7 +130,7 @@ export function Speak(props: TaskProps) {
 
   const assess = (verdict: Answer['verdict']) => {
     const ms = Date.now() - start.current;
-    if (!report({ verdict, ms, usedHint: false })) return;
+    if (!report({ verdict, ms, usedHint: false, selfRated: true })) return;
     onDone({ verdict, ms, usedHint: false });
   };
 
@@ -185,7 +186,7 @@ export function Speak(props: TaskProps) {
             {phase.verdict === 'correct' ? 'Richtig.' : 'Nicht ganz. Richtig ist:'}
           </p>
           {phase.verdict === 'wrong' ? <Missing target={text.es} missing={phase.missing} /> : <p class="spanish solution">{text.es}</p>}
-          <AudioButton url={url} spaceKey autoplay />
+          <AudioButton url={url} spaceKey autoplay autoplayDelayMs={phase.verdict !== 'wrong' && env.chimeOn ? CHIME_MS + 50 : 0} />
           <button
             type="button"
             class="btn btn--primary"

@@ -7,18 +7,26 @@ type Props = {
   label?: string;
   spaceKey?: boolean;
   autoplay?: boolean;
+  /** Wartezeit vor dem automatischen Abspielen, z. B. bis ein Bestätigungston verklungen ist. */
+  autoplayDelayMs?: number;
   /** Der Ton ließ sich nicht laden oder abspielen (nicht: vom Browser nur nicht automatisch erlaubt). */
   onFailed?(): void;
 };
 
 /** Spielt einen Ton. Mit spaceKey reagiert auch die Leertaste (nicht im Textfeld). Ohne url wird nichts gezeigt. */
-export function AudioButton({ url, label = 'Anhören', spaceKey = false, autoplay = false, onFailed }: Props) {
+export function AudioButton({ url, label = 'Anhören', spaceKey = false, autoplay = false, autoplayDelayMs = 0, onFailed }: Props) {
   const go = async (u: string) => {
     if ((await play(u)) === 'failed') onFailed?.();
   };
   useEffect(() => {
-    if (autoplay && url) void go(url);
-  }, [url, autoplay]);
+    if (!autoplay || !url) return;
+    if (autoplayDelayMs <= 0) {
+      void go(url);
+      return;
+    }
+    const timer = setTimeout(() => void go(url), autoplayDelayMs);
+    return () => clearTimeout(timer);
+  }, [url, autoplay, autoplayDelayMs]);
   useKey((e) => {
     if (!spaceKey || !url || e.key !== ' ' || isTyping(e) || (e.target as HTMLElement).tagName === 'BUTTON') return;
     e.preventDefault();

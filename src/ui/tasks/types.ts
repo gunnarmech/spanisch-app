@@ -3,7 +3,7 @@ import type { Task } from '../../engine/round';
 import type { Item } from '../../content/types';
 
 export type TaskResult =
-  | { verdict: GradeResult['verdict']; ms: number; usedHint: boolean }
+  | { verdict: GradeResult['verdict']; ms: number; usedHint: boolean; selfRated?: true }
   | { known: true };
 
 export type Answer = Exclude<TaskResult, { known: true }>;

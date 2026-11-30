@@ -12,6 +12,8 @@ export type Settings = {
   placementDone?: boolean;
   /** Zeitpunkt, an dem die Einstufung beendet oder übersprungen wurde; verglichen mit dem letzten Reset. */
   placementAt?: number;
+  /** Leiser Ton bei richtiger Antwort; fehlt der Wert, ist er an. */
+  successSound?: boolean;
 };
 
 export type ErrorReport = { id: string; itemId: string; ts: number; text: string };

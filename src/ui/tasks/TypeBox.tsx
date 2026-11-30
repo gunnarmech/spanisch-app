@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { gradeTyped, normalize, type GradeResult } from '../../engine/grade';
 import type { Task } from '../../engine/round';
+import { CHIME_MS } from '../../media/chime';
 import { AudioButton } from './AudioButton';
 import { useRoundEnv } from './env';
 import type { Answer, TaskResult } from './types';
@@ -116,7 +117,7 @@ export function TypeBox({ task, prompt, targets, audioKey, context, onAnswered, 
           ) : (
             <p class="spanish solution">{outcome.verdict === 'correct' ? outcome.target : targets[0]}</p>
           )}
-          <AudioButton url={url} spaceKey autoplay />
+          <AudioButton url={url} spaceKey autoplay autoplayDelayMs={outcome.verdict !== 'wrong' && env.chimeOn ? CHIME_MS + 50 : 0} />
           <button
             type="button"
             class="btn btn--primary"

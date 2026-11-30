@@ -4,6 +4,7 @@ import { CHILE_SITUATION, chileUnlocked } from '../engine/clips';
 import { situationCoverage } from '../engine/coverage';
 import { buildRound, type Task } from '../engine/round';
 import { ratingFor, type Stage } from '../engine/state';
+import { playChime } from '../media/chime';
 import { AUDIO_CACHE, audioUrl, loadManifest, prefetchSituations, prefetchTargets, type Manifest } from '../media/audio';
 import { RoundEnd } from './RoundEnd';
 import { TaskTools } from './TaskTools';
@@ -106,6 +107,7 @@ export function Round({ app, focusSituationId, onExit, onAgain }: Props) {
 
   const env: RoundEnv = {
     situations: app.situations,
+    chimeOn: app.settings.successSound !== false,
     urlFor(task, key) {
       const manifest = manifests?.[task.situationId] ?? {};
       if (task.form === 'clip') return audioUrl(task.situationId, key, { speed: 'normal' }, manifest);
@@ -143,6 +145,8 @@ export function Round({ app, focusSituationId, onExit, onAgain }: Props) {
       await app.record({ kind: 'heard', cardId: task.itemId });
       return;
     }
+    // Der Ton hängt an der Antwort, nicht am Aufzeichnen; Selbstbewertung ("Klang gleich") bekommt keinen.
+    if (env.chimeOn && !result.selfRated && result.verdict !== 'wrong') playChime();
     const stage: Stage = app.states.get(task.cardId)?.stage ?? 0;
     await app.record({
       kind: 'review',
