@@ -818,6 +818,21 @@ a {
   accent-color: var(--action);
 }
 
+.block .check {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  cursor: pointer;
+}
+
+.block .check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--action);
+}
+
 .block .quiet {
   color: var(--muted);
   font-size: var(--t-small);

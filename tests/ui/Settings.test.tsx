@@ -223,3 +223,26 @@ test('Nach Abbrechen steht der Fokus wieder auf "Fortschritt zurücksetzen"', as
   fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Fortschritt zurücksetzen' })));
 });
+
+test('Ton bei richtiger Antwort: standardmäßig an', () => {
+  const app = fakeApp();
+  render(<Settings app={app} onBack={noop} onDiagnose={noop} />);
+  const box = screen.getByRole('checkbox', { name: 'Ton bei richtiger Antwort' }) as HTMLInputElement;
+  expect(box.checked).toBe(true);
+});
+
+test('Abschalten speichert successSound false', () => {
+  const app = fakeApp();
+  render(<Settings app={app} onBack={noop} onDiagnose={noop} />);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Ton bei richtiger Antwort' }));
+  expect(app.updateSettings).toHaveBeenCalledWith({ successSound: false });
+});
+
+test('Einschalten speichert true', () => {
+  const app = fakeApp({ settings: { device: 'd', retention: 0.9, voiceSpeedNew: 'slow', successSound: false } });
+  render(<Settings app={app} onBack={noop} onDiagnose={noop} />);
+  const box = screen.getByRole('checkbox', { name: 'Ton bei richtiger Antwort' }) as HTMLInputElement;
+  expect(box.checked).toBe(false);
+  fireEvent.click(box);
+  expect(app.updateSettings).toHaveBeenCalledWith({ successSound: true });
+});

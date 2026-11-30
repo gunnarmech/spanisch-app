@@ -155,6 +155,15 @@ export function Settings({ app, onBack, onDiagnose, onSources, onPlacement }: Pr
           onChange={() => void app.updateSettings({ retention })}
         />
         <p class="german">Höher heißt öfter wiederholen, niedriger heißt weniger Aufwand.</p>
+        <label class="check" for="success-sound">
+          <input
+            id="success-sound"
+            type="checkbox"
+            checked={settings.successSound !== false}
+            onChange={(e) => void app.updateSettings({ successSound: (e.currentTarget as HTMLInputElement).checked })}
+          />
+          Ton bei richtiger Antwort
+        </label>
         {placementItems(app.situations, app.states, 1).length > 0 ? (
           <button type="button" class="btn btn--secondary" onClick={() => onPlacement?.()}>
             Einstufung machen
