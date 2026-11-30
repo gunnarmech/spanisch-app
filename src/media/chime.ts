@@ -20,13 +20,7 @@ function context(): Ctx | null {
   const Ctor = g.AudioContext ?? g.webkitAudioContext;
   if (!Ctor) return null;
   ctx = new Ctor();
-  // iPhone: Web Audio folgt sonst dem Stummschalter, die Ansagen (Audio-Element) nicht.
-  try {
-    const session = (globalThis.navigator as { audioSession?: { type: string } } | undefined)?.audioSession;
-    if (session) session.type = 'playback';
-  } catch {
-    // Nur eine Zugabe.
-  }
+  // Web Audio folgt auf dem iPhone bewusst dem Stummschalter (keine audioSession-Änderung, wegen des Mikrofons in Speak).
   return ctx;
 }
 

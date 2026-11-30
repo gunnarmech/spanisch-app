@@ -147,35 +147,3 @@ describe('primeChime', () => {
     expect(fake.ctor).not.toHaveBeenCalled();
   });
 });
-
-describe('Audio-Sitzung', () => {
-  afterEach(() => {
-    delete (navigator as { audioSession?: unknown }).audioSession;
-  });
-
-  it('setzt navigator.audioSession.type auf playback, wenn vorhanden', async () => {
-    installFake();
-    const session = { type: 'auto' };
-    (navigator as { audioSession?: unknown }).audioSession = session;
-    const { playChime } = await load();
-    playChime();
-    expect(session.type).toBe('playback');
-  });
-
-  it('fehlt audioSession oder wirft das Setzen, gibt es keinen Fehler', async () => {
-    installFake();
-    const { playChime } = await load();
-    expect(() => playChime()).not.toThrow();
-    const throwing = {
-      get type() {
-        return 'auto';
-      },
-      set type(_v: string) {
-        throw new Error('nein');
-      },
-    };
-    (navigator as { audioSession?: unknown }).audioSession = throwing;
-    const again = await load();
-    expect(() => again.playChime()).not.toThrow();
-  });
-});
