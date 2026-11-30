@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 it('lädt beim Start einer Runde die Töne der Situation vor', async () => {
   render(<Round app={fakeApp()} onExit={() => {}} onAgain={() => {}} />);
-  await screen.findByText('Neu');
+  await screen.findByText('Neu. Was könnte das heißen?');
   expect(prefetchSituations).toHaveBeenCalledWith(['s1']);
 });
 
@@ -53,7 +53,7 @@ describe('Chile-Aufnahmen in der Runde', () => {
   it('nicht vorab geladen, solange gesperrt', async () => {
     vi.mocked(prefetchSituations).mockClear();
     render(<Round app={fakeApp({ clips })} onExit={() => {}} onAgain={() => {}} />);
-    await screen.findByText('Neu');
+    await screen.findByText('Neu. Was könnte das heißen?');
     expect(vi.mocked(prefetchSituations).mock.calls[0][0]).not.toContain('chile-echt');
   });
 

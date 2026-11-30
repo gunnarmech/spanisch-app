@@ -11,10 +11,18 @@ afterEach(cleanup);
 
 const noop = () => {};
 
+/** Die Ratefrage beantworten (die erste Option), dann auflösen lassen. */
+function guess() {
+  fireEvent.click(document.querySelector('.option') as HTMLElement);
+}
+
 /** Beide Einführungen durchklicken, danach steht der erste Abruf (Tippen) von "hola" an. */
 async function toFirstCheck() {
+  await screen.findByText('hola');
+  guess();
   fireEvent.click(await screen.findByRole('button', { name: 'Weiter' }));
   expect(await screen.findByText('adiós')).toBeTruthy();
+  guess();
   fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
   await screen.findByText('Wie sagt man das auf Spanisch?');
 }
@@ -30,7 +38,7 @@ describe('Runde', () => {
     const app = fakeApp();
     render(<Round app={app} onExit={noop} onAgain={noop} />);
 
-    expect(await screen.findByText('Neu')).toBeTruthy();
+    expect(await screen.findByText('Neu. Was könnte das heißen?')).toBeTruthy();
     expect(screen.getByText('hola')).toBeTruthy();
     await toFirstCheck();
     expect(screen.queryByText('Was bedeutet das?')).toBeNull();
@@ -98,8 +106,9 @@ describe('Runde', () => {
     const seen: string[] = [];
     for (let i = 0; i < 12; i++) {
       if (screen.queryByText('Runde geschafft.')) break;
-      if (screen.queryByText('Neu')) {
+      if (screen.queryByText('Neu. Was könnte das heißen?')) {
         seen.push(['pala', 'palb', 'palc'].find((w) => screen.queryByText(w)) ?? '?');
+        guess();
         fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
       } else if (screen.queryByText('Wie sagt man das auf Spanisch?')) {
         seen.push(['worta', 'wortb', 'wortc'].find((w) => screen.queryByText(w)) ?? '?');
@@ -281,7 +290,7 @@ describe('Ereignisse beim Antworten', () => {
     fireEvent.click(known);
     expect(await screen.findByText('adiós')).toBeTruthy();
     expect(app.record).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Neu')).toBeTruthy();
+    expect(screen.getByText('Neu. Was könnte das heißen?')).toBeTruthy();
   });
 
   it('eine Dialogaufgabe schreibt heard und kein review', async () => {
