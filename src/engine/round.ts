@@ -16,8 +16,6 @@ export type Task = {
 const DIALOG_SEEN_SHARE = 0.8;
 const DIALOG_REPEAT_MS = 3 * 86_400_000;
 const STAGE_FORMS: TaskForm[] = ['choice', 'listen', 'type', 'speak', 'pressure'];
-/** Mindestzahl Aufgaben zwischen der Einführung eines neuen Items und seinem ersten Abruf. */
-export const FIRST_RETRIEVAL_GAP = 3;
 
 /** Form des ersten Abrufs (Stufe 0): selbst tippen, bei nur Verstehen und bei Paaren hören. */
 export function retrievalForm(item: Item): TaskForm {
@@ -65,50 +63,6 @@ function interleave(reviews: Task[], groups: Task[][]): Task[] {
     if (i < reviews.length) out.push(reviews[i]);
   }
   return out;
-}
-
-/**
- * Hängt jeden ersten Abruf frühestens FIRST_RETRIEVAL_GAP Aufgaben hinter seine Einführung, sonst ans Ende (FIFO).
- * Je Aufgabe wird höchstens ein Abruf vorgezogen; eine Schleife würde sie gebündelt vor den letzten Einführungen
- * ablegen, und deren Abrufe stünden ohne Lücke am Ende.
- */
-function placeFirstRetrievals(sequence: Task[], checks: Map<Task, Task>): Task[] {
-  const out: Task[] = [];
-  const pending: { check: Task; introPos: number }[] = [];
-  for (const x of sequence) {
-    if (pending.length > 0 && out.length - pending[0].introPos - 1 >= FIRST_RETRIEVAL_GAP) {
-      out.push(pending.shift()!.check);
-    }
-    out.push(x);
-    const check = checks.get(x);
-    if (check) pending.push({ check, introPos: out.length - 1 });
-  }
-  for (const p of pending) out.push(p.check);
-  return out;
-}
-
-/**
- * Rückt Wiederholungen und Grammatik-Aufgaben hinter Einführungen, hinter denen sonst weniger als FIRST_RETRIEVAL_GAP
- * Aufgaben folgen würden. Die Einführungen behalten ihre Reihenfolge, nur die davor liegenden anderen Aufgaben
- * (höchstens FIRST_RETRIEVAL_GAP, die letzten zuerst) wandern hinter die letzte betroffene Einführung.
- * So bleibt Platz für den ersten Abruf, soweit die Runde überhaupt genug Aufgaben hat.
- */
-function leaveRoomForRetrievals(sequence: Task[], checks: Map<Task, Task>): Task[] {
-  const late = sequence
-    .map((t, i) => (checks.has(t) && sequence.length - 1 - i < FIRST_RETRIEVAL_GAP ? i : -1))
-    .filter((i) => i >= 0);
-  if (late.length === 0) return sequence;
-  const first = late[0];
-  const last = late[late.length - 1];
-  const movable = sequence.slice(0, first).map((_, i) => i).filter((i) => !checks.has(sequence[i])).slice(-FIRST_RETRIEVAL_GAP);
-  if (movable.length === 0) return sequence;
-  const skip = new Set(movable);
-  return [
-    ...sequence.slice(0, first).filter((_, i) => !skip.has(i)),
-    ...sequence.slice(first, last + 1),
-    ...movable.map((i) => sequence[i]),
-    ...sequence.slice(last + 1),
-  ];
 }
 
 export function buildRound(opts: {
@@ -178,7 +132,8 @@ export function buildRound(opts: {
   }
 
   const finished = due.length === 0 && groups.length === 0 && newLeft === 0;
-  const tasks = placeFirstRetrievals(leaveRoomForRetrievals(interleave(reviews, groups), checks), checks);
+  // Die ersten Abrufe stehen als Block am Rundenende, hinter Wiederholungen und Höraufgabe, in Einführungsreihenfolge.
+  const tasks = interleave(reviews, groups);
 
   let fallback: Task | undefined;
   if (target && !finished) {
@@ -215,6 +170,11 @@ export function buildRound(opts: {
     } else if (dialogTask) {
       tasks.push(dialogTask);
     }
+  }
+
+  for (const group of groups) {
+    const check = checks.get(group[0]);
+    if (check) tasks.push(check);
   }
 
   return fallback ? { tasks, finished, fallback } : { tasks, finished };

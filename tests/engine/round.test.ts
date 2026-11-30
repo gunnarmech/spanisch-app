@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { FIRST_RETRIEVAL_GAP, buildRound, currentSituation, retrievalForm } from '../../src/engine/round';
+import { buildRound, currentSituation, retrievalForm } from '../../src/engine/round';
 import { dialogsHeard, replay, retrievability, type CardState, type ReviewEvent } from '../../src/engine/state';
 import type { ChileClip, Item, Situation } from '../../src/content/types';
 
@@ -36,31 +36,33 @@ describe('buildRound', () => {
     expect(round.finished).toBe(false);
   });
 
-  const gapsOk = (tasks: { cardId: string; form: string }[], min: number) => {
-    const intros = tasks.filter((t) => t.form === 'intro');
-    for (const i of intros) {
-      const a = tasks.indexOf(i);
-      const b = tasks.findIndex((t, k) => k > a && t.cardId === i.cardId && t.form !== 'intro');
-      expect(b).toBeGreaterThan(a);
-      expect(b - a - 1).toBeGreaterThanOrEqual(min);
-    }
-  };
+  const label = (tasks: { form: string; cardId: string }[]) => tasks.map((t) => `${t.form}:${t.cardId}`);
 
-  test('neue Items: nie Abruf direkt nach der eigenen Einführung, Lücke mindestens 2', () => {
+  test('drei neue, keine Wiederholungen: erst alle Einführungen, dann alle Abrufe', () => {
+    const sit: Situation = { id: 's1', order: 1, title: 'S', items: manyWords('n', 3) };
+    const { tasks } = buildRound({ now: T0, states: new Map(), situations: [sit] });
+    expect(label(tasks)).toEqual(['intro:n0', 'intro:n1', 'intro:n2', 'type:n0', 'type:n1', 'type:n2']);
+  });
+
+  test('zehn neue: sechs Einführungen, danach die sechs Abrufe in gleicher Reihenfolge', () => {
     const sit: Situation = { id: 's1', order: 1, title: 'S', items: manyWords('n', 10) };
     const { tasks } = buildRound({ now: T0, states: new Map(), situations: [sit] });
     expect(tasks.filter((t) => t.form === 'intro').length).toBe(6);
     expect(tasks.filter((t) => t.isNew).length).toBe(12);
-    gapsOk(tasks, 2);
+    const last = tasks.slice(-6);
+    expect(last.map((t) => t.cardId)).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5']);
+    expect(last.some((t) => t.form === 'intro')).toBe(false);
+    const before = tasks.slice(0, -6);
+    expect(before.some((t) => t.isNew && t.form !== 'intro' && t.form !== 'grammar')).toBe(false);
   });
 
-  test('drei neue, keine Wiederholungen: Lücke je 2', () => {
-    const sit: Situation = { id: 's1', order: 1, title: 'S', items: manyWords('n', 3) };
-    const { tasks } = buildRound({ now: T0, states: new Map(), situations: [sit] });
-    expect(tasks.map((t) => `${t.form}:${t.cardId}`)).toEqual([
-      'intro:n0', 'intro:n1', 'intro:n2', 'type:n0', 'type:n1', 'type:n2',
-    ]);
-    gapsOk(tasks, 2);
+  test('mit Wiederholungen: Abrufe stehen hinter allen Wiederholungen', () => {
+    const sit: Situation = { id: 's1', order: 1, title: 'S', items: [word('r1', 'r1'), word('r2', 'r2'), word('n', 'n')] };
+    const states = replay([review(1, 'r1', T0), review(2, 'r2', T0)], new Set(['r1', 'r2']));
+    const { tasks } = buildRound({ now: T0 + 30 * DAY, states, situations: [sit], focusSituationId: 's1' });
+    expect(tasks.filter((t) => !t.isNew)).toHaveLength(2);
+    expect(tasks[tasks.length - 1]).toMatchObject({ cardId: 'n', form: 'type', isNew: true });
+    expect(tasks.findIndex((t) => t.cardId === 'n' && t.form === 'intro')).toBeLessThan(tasks.length - 1);
   });
 
   test('ein neues Item allein: Abruf am Ende, kein Fehler', () => {
@@ -69,23 +71,16 @@ describe('buildRound', () => {
     expect(tasks.map((t) => t.form)).toEqual(['intro', 'type']);
   });
 
-  test('Fall A: fünf ungesehene Grammatik-Items und ein neues Hörpaar, Lücke mindestens 2', () => {
+  test('Grammatik und Hörpaar: Paar bekommt listen am Ende, Grammatik bleibt ohne Abruf', () => {
     const grammar = (n: number): Item => ({
       id: `g${n}`, kind: 'grammar', title: 'G', explanation: 'x', examples: [], exercises: [{ de: 'a', es: 'a' }],
     });
     const pair: Item = { id: 'p', kind: 'pair', es: 'p', options: ['p', 'q'] };
     const sit: Situation = { id: 's1', order: 1, title: 'S', items: [0, 1, 2, 3, 4].map(grammar).concat(pair) };
     const { tasks } = buildRound({ now: T0, states: new Map(), situations: [sit] });
-    expect(tasks).toHaveLength(7);
-    gapsOk(tasks, 2);
-  });
-
-  test('Fall B: ein neues Item und zwei Wiederholungen, Lücke 2', () => {
-    const sit: Situation = { id: 's1', order: 1, title: 'S', items: [word('r1', 'r1'), word('r2', 'r2'), word('n', 'n')] };
-    const states = replay([review(1, 'r1', T0), review(2, 'r2', T0)], new Set(['r1', 'r2']));
-    const { tasks } = buildRound({ now: T0 + 30 * DAY, states, situations: [sit], focusSituationId: 's1' });
-    expect(tasks.filter((t) => !t.isNew)).toHaveLength(2);
-    gapsOk(tasks, 2);
+    expect(label(tasks)).toEqual([
+      'grammar:g0#0', 'grammar:g1#0', 'grammar:g2#0', 'grammar:g3#0', 'grammar:g4#0', 'intro:p', 'listen:p',
+    ]);
   });
 
   test('erster Abruf: type bei produzierbar, listen bei produce false und bei pair', () => {
@@ -99,7 +94,6 @@ describe('buildRound', () => {
     const check = (id: string) => tasks.find((t) => t.cardId === id && t.form !== 'intro')!.form;
     expect([check('a'), check('b'), check('p')]).toEqual(['type', 'listen', 'listen']);
     expect(retrievalForm(items[0])).toBe('type');
-    expect(FIRST_RETRIEVAL_GAP).toBe(3);
   });
 
   test('Wiederholung auf Stufe 0 nach Again ist type, nicht choice', () => {
@@ -222,7 +216,7 @@ describe('buildRound', () => {
     ]);
   });
 
-  test('Dialog erst ab 80 Prozent gesehener Wörter, höchstens einer, am Ende', () => {
+  test('Dialog erst ab 80 Prozent gesehener Wörter, höchstens einer, vor den ersten Abrufen', () => {
     const items: Item[] = [
       word('w-hola', 'hola'),
       word('w-mesa', 'mesa'),
@@ -251,7 +245,8 @@ describe('buildRound', () => {
     const ok = buildRound({ now: T0, states: seen(['w-hola', 'w-mesa', 'w-sol', 'w-luz']), situations: [sit] });
     const dialogs = ok.tasks.filter((t) => t.form === 'dialog');
     expect(dialogs).toEqual([{ cardId: 'd1', itemId: 'd1', situationId: 's1', form: 'dialog', isNew: false }]);
-    expect(ok.tasks[ok.tasks.length - 1].form).toBe('dialog');
+    // Der Dialog steht hinter Einführungen und Wiederholungen, nur die ersten Abrufe folgen.
+    expect(ok.tasks.map((t) => t.form)).toEqual(['intro', 'dialog', 'type']);
   });
 });
 
@@ -313,6 +308,38 @@ describe('Dialogwahl', () => {
     const st2 = replay([review(1, 'w-pan', T0)], new Set(['w-pan']));
     const r2 = buildRound({ now: T0 + 30 * DAY, states: st2, situations: [s0, s1], focusSituationId: 's1' });
     expect(r2.tasks.some((t) => t.form === 'dialog')).toBe(false);
+  });
+});
+
+describe('Abrufe nach der Höraufgabe', () => {
+  const NOW = T0 + 30 * DAY;
+  const dlg: Item = { id: 'd1', kind: 'dialog', title: 'D', lines: [{ speaker: 'A', es: 'hola', de: '' }] };
+  const sit: Situation = { id: 's1', order: 1, title: 'S', items: [word('w-hola', 'hola'), dlg, word('w-neu', 'neu')] };
+  const states = replay([review(1, 'w-hola', T0)], new Set(['w-hola']));
+
+  test('Abrufe stehen hinter der Dialogaufgabe', () => {
+    const { tasks } = buildRound({ now: NOW, states, situations: [sit], focusSituationId: 's1' });
+    const d = tasks.findIndex((t) => t.form === 'dialog');
+    const checks = tasks.map((t, i) => (t.isNew && t.form !== 'intro' ? i : -1)).filter((i) => i >= 0);
+    expect(d).toBeGreaterThanOrEqual(0);
+    expect(checks.length).toBeGreaterThan(0);
+    for (const i of checks) expect(d).toBeLessThan(i);
+  });
+
+  test('Abrufe stehen hinter der Clipaufgabe, fallback bleibt gesetzt', () => {
+    const grundlagen: Situation = { ...sit, id: '01-grundlagen' };
+    const clips: ChileClip[] = [{ id: 'clip-1', es: 'hola', de: '', gender: 'f', source: 's' }];
+    const st = replay(
+      [review(3, 'w-hola', T0), { id: 'k1', cardId: 'w-hola', ts: T0, device: 'd', kind: 'known' }],
+      new Set(['w-hola']),
+    );
+    const r = buildRound({ now: NOW, states: st, situations: [grundlagen], clips, heard: new Map([['d1', 1]]), focusSituationId: '01-grundlagen' });
+    const c = r.tasks.findIndex((t) => t.form === 'clip');
+    const checks = r.tasks.map((t, i) => (t.isNew && t.form !== 'intro' ? i : -1)).filter((i) => i >= 0);
+    expect(c).toBeGreaterThanOrEqual(0);
+    expect(checks.length).toBeGreaterThan(0);
+    for (const i of checks) expect(c).toBeLessThan(i);
+    expect(r.fallback).toMatchObject({ form: 'dialog', cardId: 'd1' });
   });
 });
 
